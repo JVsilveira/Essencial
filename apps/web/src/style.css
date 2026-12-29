@@ -1,0 +1,135 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --petroleo: #124b49;
+  --salvia: #dceade;
+  --linha: #d3dfd8;
+  --texto: #183c3c;
+  --suave: #486560;
+  --largura: min(960px, 92vw);
+}
+body {
+  margin: 0;
+  background: #f3f7f4;
+  color: var(--texto);
+  font:
+    16px/1.5 "Inter",
+    "Segoe UI",
+    Arial,
+    sans-serif;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header {
+  padding-inline: calc((100% - var(--largura)) / 2);
+}
+header {
+  background: var(--petroleo);
+  color: white;
+  padding-block: 20px;
+}
+header strong {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font:
+    32px Georgia,
+    serif;
+  letter-spacing: -1px;
+}
+header strong::before {
+  content: "";
+  width: 23px;
+  height: 30px;
+  background: #c8e1c8;
+  border-radius: 100% 0;
+  transform: rotate(12deg);
+  box-shadow: -6px 5px 0 -2px #7ea995;
+}
+header span {
+  border: 1px solid #81aaa0;
+  padding: 4px 11px;
+  border-radius: 24px;
+  font-size: 13px;
+}
+button {
+  font: inherit;
+  color: var(--petroleo);
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid #b8ccc2;
+  background: white;
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 15px;
+  min-height: 44px;
+}
+button:hover {
+  background: var(--salvia);
+}
+:focus-visible {
+  outline: 3px solid #b55a15;
+  outline-offset: 3px;
+}
+main {
+  width: var(--largura);
+  margin: auto;
+}
+main {
+  padding: 36px 0;
+  min-height: 60vh;
+}
+h1 {
+  font-size: 36px;
+  letter-spacing: -1.5px;
+  margin: 0 0 22px;
+}
+h2 {
+  font-size: 21px;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+section {
+  padding: 26px;
+  background: white;
+  border-radius: 22px;
+  border: 1px solid var(--linha);
+  margin: 16px 0;
+  box-shadow: 0 5px 18px #164b4906;
+}
+main {max-width: 600px;overflow-wrap:anywhere}
+form {display:grid;gap:14px;margin-block:20px;min-width:0;grid-template-columns:minmax(0,1fr)}
+label {font-weight:600}
+input {font:inherit;color:inherit;accent-color:var(--petroleo)}
+input:not([type=checkbox]) {display:block;width:100%;border:1px solid #7e9c90;border-radius:10px;padding:10px;margin-top:5px}
+input[type=checkbox] {margin-right:10px}
+form button:first-of-type {background:var(--petroleo);color:white}
+button {margin:4px}
+button:disabled {opacity:.65;cursor:wait}
+code {display:block;padding:12px;background:var(--salvia);margin-block:12px}
+fieldset {min-width:0;border:0;padding:0;margin:0}
+select {display:block;width:100%;font:inherit;color:inherit;background:white;padding:10px;border:1px solid #7e9c90;border-radius:10px;margin-top:5px}
+.pessoa {display:block;width:100%;text-align:left;margin:10px 0}
+.pessoa small {display:block;color:var(--suave)}
+article,aside {background:#f3f7f4;padding:14px;border-radius:12px;margin-block:12px}
+aside {background:#fff3dd}
+h3 {margin:16px 0 4px}
+.agenda .grade {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));
+ gap:12px;
+}
+.agenda summary {cursor:pointer;font-weight:600;padding:14px 0}
+.agenda input,.agenda select {min-width:0;max-width:100%}
+.agenda article {border-left:4px solid #83a897}
+.agenda small {display:block;color:var(--suave);margin-top:10px}
+.agenda h3:focus,.agenda [tabindex]:focus {outline:2px solid var(--petroleo);outline-offset:4px}
+@media(max-width:520px){section{padding:16px}}

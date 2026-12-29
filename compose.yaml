@@ -1,0 +1,27 @@
+x-postgres: &postgres
+  image: postgres:18.7
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U essencial -d $$POSTGRES_DB"]
+    interval: 2s
+    timeout: 3s
+    retries: 15
+services:
+  db:
+    <<: *postgres
+    env_file: .env
+    environment:
+      POSTGRES_USER: essencial
+      POSTGRES_DB: essencial_local
+    ports: ["127.0.0.1:55431:5432"]
+    volumes: ["local:/var/lib/postgresql"]
+  test:
+    <<: *postgres
+    profiles: [test]
+    env_file: .env.test
+    environment:
+      POSTGRES_USER: essencial
+      POSTGRES_DB: essencial_test
+    ports: ["127.0.0.1:55432:5432"]
+    tmpfs: ["/var/lib/postgresql"]
+volumes:
+  local:

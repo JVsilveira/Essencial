@@ -1,0 +1,35 @@
+{
+  "name": "essencial",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": "26.15.1",
+    "npm": "12.2.3"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build --workspaces",
+    "typecheck": "tsc -p apps/api --noEmit && tsc -p apps/web",
+    "lint": "eslint apps tests",
+    "test": "tsx --tsconfig apps/api/tsconfig.json --env-file=.env.test --test tests/*.test.ts",
+    "migrate": "node --env-file=.env --import tsx apps/api/src/migrate.ts local",
+    "migrate:test": "node --env-file=.env.test --import tsx apps/api/src/migrate.ts test",
+    "preparar": "node --env-file=.env --import tsx apps/api/src/preparar.ts local",
+    "preparar:test": "node --env-file=.env.test --import tsx apps/api/src/preparar.ts test",
+    "provisionar": "node --env-file=.env --import tsx apps/api/src/provisionar.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "prettier": "3.10.2",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.0"
+  }
+}
