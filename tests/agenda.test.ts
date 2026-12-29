@@ -21,8 +21,8 @@ test("Agenda, série, capacidade e concorrência", async (t) => {
     const {
       rows: [{ id }],
     } = await db.query(
-      "INSERT INTO contas(login,funcoes,senha,segredo) VALUES($1,$2,'teste','teste') RETURNING id",
-      ["demo" + gerar(), [funcao]],
+      "INSERT INTO contas(login,funcoes,senha,segredo) VALUES($1,$2,$3,$4) RETURNING id",
+      ["demo" + gerar(), [funcao], gerar(), gerar()],
     );
     await db.query("INSERT INTO sessoes(token,conta) VALUES($1,$2)", [
       hash(token),
@@ -829,7 +829,7 @@ test("Agenda, série, capacidade e concorrência", async (t) => {
     senha: unicaGestora ? senhaGestora : "",
   };
   assert.ok(
-    (await operar("estornar", { ...estorno, senha: "errada" }, gestora)).erro,
+    (await operar("estornar", { ...estorno, senha: gerar() }, gestora)).erro,
   );
   const reversao = await operar("estornar", estorno, gestora);
   assert.ok(reversao.id);

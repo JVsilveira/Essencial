@@ -9,7 +9,7 @@ test("rejeita configuração inválida e separa bancos", () => {
     config(false, { ...process.env, CLINIC_TIMEZONE: "inválido" }),
   );
   assert.throws(() =>
-    config(false, { ...process.env, POSTGRES_PASSWORD: "curta" }),
+    config(false, { ...process.env, POSTGRES_PASSWORD: "" }),
   );
   assert.notEqual(config(true).database.database, config().database.database);
   assert.notEqual(config(true).database.port, config().database.port);

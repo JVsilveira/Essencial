@@ -62,8 +62,8 @@ async function run() {
       const {
         rows: [account],
       } = await db.query(
-        "INSERT INTO contas(login,funcoes,senha,segredo) VALUES($1,$2,'teste','teste') RETURNING id",
-        ["v1" + gerar(), [role]],
+        "INSERT INTO contas(login,funcoes,senha,segredo) VALUES($1,$2,$3,$4) RETURNING id",
+        ["v1" + gerar(), [role], gerar(), gerar()],
       );
       await db.query("INSERT INTO sessoes(token,conta) VALUES($1,$2)", [
         hash(token),

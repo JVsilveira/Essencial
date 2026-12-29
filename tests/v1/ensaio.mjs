@@ -8,7 +8,6 @@ const { createApp } = require("../../apps/api/src/app");
 const { config } = require("../../apps/api/src/config");
 const { gerar, operacional } = require("../../apps/api/src/segredos");
 const { provisionar } = require("../../apps/api/src/provisionar");
-import { pathToFileURL } from "node:url";
 const db = new Pool(config(true).database);
 const marker = "PrivadoV1" + gerar().slice(0, 8);
 const logs = [];
@@ -30,34 +29,6 @@ async function layout(page) {
     ),
     "largura",
   );
-}
-async function prototype(browser, width) {
-  const page = await browser.newPage({
-    viewport: { width, height: 850 },
-    hasTouch: width === 390,
-  });
-  await page.goto(pathToFileURL(process.cwd() + "/prototipo/index.html").href);
-  const click = (name) => button(page, name);
-  await click(/Cadastrar Ana/);
-  for (const day of [2, 3, 16, 30]) {
-    if (day !== 2) await click(/Ir para/);
-    await click("Confirmar presença");
-    await click("Abrir prontuário");
-    await click("Concluir atendimento");
-    await layout(page);
-    await click("Agenda");
-    assert.equal(
-      await page.locator("[aria-pressed=true]").getAttribute("data-dia"),
-      String(day),
-    );
-  }
-  await page.getByText("Três percursos concluídos").waitFor();
-  await click("Gráfico");
-  await click("Caixa");
-  await click(/Registrar primeira/);
-  await layout(page);
-  console.log("Protótipo", width, "4 visitas");
-  await page.close();
 }
 async function flow(browser, width) {
   const page = await browser.newPage({
@@ -542,7 +513,6 @@ async function flow(browser, width) {
     browser = await chromium.launch({
       executablePath: process.env.CHROMIUM_PATH,
     });
-    for (const width of [390, 1280]) await prototype(browser, width);
     for (const width of [1280, 390]) await flow(browser, width);
     assert.ok(!logs.join("\n").includes(marker));
     console.log("Marcador ausente de console, erros e URLs");

@@ -3,3 +3,11 @@ dist/
 .env*
 !.env.example
 !.env.test.example
+
+/Essencial.pdf
+/PLANEJAMENTO.md
+/PROMPTS.md
+/README.md
+/docs/
+/prompts/
+/prototipo/

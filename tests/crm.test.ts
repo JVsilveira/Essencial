@@ -19,8 +19,8 @@ test("CRM administrativo, conversão concorrente, privacidade e vínculos", asyn
     const {
       rows: [{ id }],
     } = await db.query(
-      "INSERT INTO contas(login,funcoes,senha,segredo) VALUES($1,$2,'teste','teste') RETURNING id",
-      ["demo" + gerar(), [funcao]],
+      "INSERT INTO contas(login,funcoes,senha,segredo) VALUES($1,$2,$3,$4) RETURNING id",
+      ["demo" + gerar(), [funcao], gerar(), gerar()],
     );
     await db.query("INSERT INTO sessoes(token,conta) VALUES($1,$2)", [
       hash(token),
