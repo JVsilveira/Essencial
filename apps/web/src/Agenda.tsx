@@ -1,7 +1,10 @@
-import { useState, useRef, type ReactNode } from "react";
+import { useImperativeHandle, useState, useRef, type ReactNode } from "react";
 import { Panel } from "./components";
 
 type Props = {
+  atalho?: React.Ref<
+    (data: string, modalidade: string, profissional: string) => void
+  >;
   busy: boolean;
   fuso: string;
   editar: boolean;
@@ -32,6 +35,7 @@ type Reserva = Pessoa & {
   paciente: string;
   ocorrencia: string;
   ocupadas: number;
+  ativa: boolean;
   capacidade: number;
   futuro: boolean;
   reposicao: string;
@@ -72,7 +76,7 @@ const dia = (data: string) => data.slice(0, 10).split("-").reverse().join("/");
 const instante = (data: string) => dia(data) + " · " + data.slice(11, 16);
 const somar = (data: string, n: number) =>
   new Date(Date.parse(data) + 86400000 * n).toISOString().slice(0, 10);
-const ativos = ["agendada", "confirmada", "chegada"];
+
 const opcoes = (items: Item[]) =>
   items.map((i) => (
     <option key={i.id} value={i.id}>
@@ -130,7 +134,7 @@ function valores(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));
 }
 
-export function Agenda({ busy, editar, fuso, enviar }: Props) {
+export function Agenda({ atalho, busy, editar, fuso, enviar }: Props) {
   const hoje = new Intl.DateTimeFormat("sv-SE", { timeZone: fuso }).format(
     new Date(),
   );
@@ -173,6 +177,18 @@ export function Agenda({ busy, editar, fuso, enviar }: Props) {
       setAviso(mensagem);
     });
   }
+  useImperativeHandle(
+    atalho,
+    () => (data, modalidade, profissional) =>
+      consultar({
+        ...filtro,
+        data,
+        modalidade,
+        profissional,
+        sala: "",
+        visao: "dia",
+      }),
+  );
   function salvar(rota: string, body: object) {
     enviar("agenda/" + rota, body, (res) => {
       const erro = (res as { erro?: string }).erro;
@@ -292,9 +308,10 @@ export function Agenda({ busy, editar, fuso, enviar }: Props) {
       <fieldset disabled={busy} className="agenda">
         <p role="status">{busy ? "Carregando…" : aviso}</p>
         <form
+          key={JSON.stringify(filtro)}
           onSubmit={(e) => {
             e.preventDefault();
-            consultar(valores(e.currentTarget) as typeof filtro);
+            consultar({ ...filtro, ...valores(e.currentTarget) });
           }}
         >
           <div className="grade">
@@ -387,144 +404,175 @@ export function Agenda({ busy, editar, fuso, enviar }: Props) {
                   )}
                 </aside>
               ))}
-              {reservas.map((r) => (
-                <article key={r.id}>
-                  <strong>
-                    {r.inicio.slice(11)} – {r.fim.slice(11)} · {r.nome}
-                  </strong>
-                  <div>
-                    {nome(dados.servicos, r.servico)} · {r.modalidade} ·{" "}
-                    {nome(profissionais, r.profissional)} ·{" "}
-                    {nome(salas, r.sala)}
-                  </div>
-                  <div>
-                    {r.estado} {r.motivo} {r.reposicao && "· Reposição"}{" "}
-                    {r.anterior && "· Novo horário"} · {r.ocupadas}/
-                    {r.capacidade} vagas ocupadas
-                  </div>
-                  {editar && ["agendada", "confirmada"].includes(r.estado) && (
-                    <>
-                      {r.estado === "agendada" && (
-                        <button
-                          onClick={() =>
-                            salvar("estado", {
-                              alvo: r.id,
-                              estado: "confirmada",
-                              motivo: "",
-                            })
-                          }
-                        >
-                          Confirmar
-                        </button>
+              {Array.from(new Set(reservas.map((r) => r.ocorrencia))).map(
+                (id) => {
+                  const grupo = reservas.filter((r) => r.ocorrencia === id);
+                  const turma = grupo[0]!;
+                  const fila = dados.espera.filter((e) => e.ocorrencia === id);
+                  const servicoTurma = dados.servicos.find(
+                    (s) => s.id === turma.servico,
+                  );
+                  const equipamento = servicoTurma?.equipamento;
+                  return (
+                    <section key={id} className="turma">
+                      <h4>
+                        {turma.inicio.slice(11)} – {turma.fim.slice(11)} ·{" "}
+                        {nome(dados.servicos, turma.servico)}
+                      </h4>
+                      {servicoTurma?.modalidade === "acupuntura" && (
+                        <p>
+                          Preparo após a sessão · {servicoTurma.preparo} min
+                        </p>
                       )}
-                      <button
-                        onClick={() =>
-                          salvar("estado", {
-                            alvo: r.id,
-                            estado: "chegada",
-                            motivo: "",
-                          })
-                        }
-                      >
-                        Chegada
-                      </button>
-                      {(r.futuro ? ["cancelada"] : ["falta", "cancelada"]).map(
-                        (estado) => (
-                          <button
-                            key={estado}
-                            onClick={() => {
-                              setMotivo("");
-                              setAcao({ id: r.id, estado });
-                            }}
-                          >
-                            {estado === "falta" ? "Falta" : "Cancelar"}
-                          </button>
-                        ),
-                      )}
-                      {acao?.id === r.id && (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            salvar("estado", {
-                              alvo: r.id,
-                              estado: acao.estado,
-                              motivo,
-                            });
-                          }}
-                        >
-                          <label>
-                            Motivo administrativo
-                            <input
-                              value={motivo}
-                              maxLength={80}
-                              required
-                              onChange={(e) => setMotivo(e.target.value)}
-                            />
-                          </label>
-                          <button>
-                            Registrar{" "}
-                            {acao.estado === "falta" ? "falta" : "cancelamento"}
-                          </button>
-                        </form>
-                      )}
-                      {r.futuro && (
-                        <>
-                          <button onClick={() => selecionar(r, "uma")}>
-                            Remarcar uma data
-                          </button>
-                          <button onClick={() => selecionar(r, "proximas")}>
-                            Remarcar esta e as próximas
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
-                  {editar && ["falta", "cancelada"].includes(r.estado) && (
-                    <button onClick={() => selecionar(r, "")}>
-                      Repor sessão
-                    </button>
-                  )}
-                </article>
-              ))}
-              {editar &&
-                Array.from(new Set(reservas.map((r) => r.ocorrencia))).map(
-                  (id) => {
-                    const r = reservas.find((r) => r.ocorrencia === id)!;
-                    const fila = dados.espera.filter(
-                      (e) => e.ocorrencia === id,
-                    );
-                    return (
-                      <details key={id}>
-                        <summary>
-                          Espera · {r.inicio.slice(11)} · {fila.length}{" "}
-                          pessoa(s)
-                        </summary>
-                        {fila.map((e) => (
-                          <div key={e.id}>
-                            {e.nome}
-                            <button
-                              onClick={() =>
-                                salvar("espera", {
-                                  alvo: e.id,
-                                  paciente: e.paciente,
-                                  acao: "retirar",
-                                })
-                              }
-                            >
-                              Retirar
-                            </button>
-                            <button
-                              onClick={() => selecionar(r, "", e.paciente)}
-                            >
-                              Reservar vaga
-                            </button>
+                      <div>
+                        {nome(profissionais, turma.profissional)} ·{" "}
+                        {nome(salas, turma.sala)}{" "}
+                        {equipamento && "· " + nome(equipamentos, equipamento)}
+                      </div>
+                      <p>
+                        {turma.ocupadas}/{turma.capacidade} vagas ocupadas{" "}
+                        {turma.futuro &&
+                          turma.ativa &&
+                          "· " +
+                            (turma.capacidade - turma.ocupadas) +
+                            " livres"}
+                      </p>
+                      {grupo.map((r) => (
+                        <article key={r.id}>
+                          <strong>{r.nome}</strong>
+                          <div>
+                            {r.estado} {r.motivo} {r.reposicao && "· Reposição"}{" "}
+                            {r.anterior && "· Novo horário"}
                           </div>
-                        ))}
-                        {r.futuro &&
-                          reservas.some(
-                            (v) =>
-                              v.ocorrencia === id && ativos.includes(v.estado),
-                          ) && (
+                          {editar &&
+                            ["agendada", "confirmada"].includes(r.estado) && (
+                              <>
+                                {r.estado === "agendada" && (
+                                  <button
+                                    onClick={() =>
+                                      salvar("estado", {
+                                        alvo: r.id,
+                                        estado: "confirmada",
+                                        motivo: "",
+                                      })
+                                    }
+                                  >
+                                    Confirmar
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() =>
+                                    salvar("estado", {
+                                      alvo: r.id,
+                                      estado: "chegada",
+                                      motivo: "",
+                                    })
+                                  }
+                                >
+                                  Chegada
+                                </button>
+                                {(r.futuro
+                                  ? ["cancelada"]
+                                  : ["falta", "cancelada"]
+                                ).map((estado) => (
+                                  <button
+                                    key={estado}
+                                    onClick={() => {
+                                      setMotivo("");
+                                      setAcao({ id: r.id, estado });
+                                    }}
+                                  >
+                                    {estado === "falta" ? "Falta" : "Cancelar"}
+                                  </button>
+                                ))}
+                                {acao?.id === r.id && (
+                                  <form
+                                    onSubmit={(e) => {
+                                      e.preventDefault();
+                                      salvar("estado", {
+                                        alvo: r.id,
+                                        estado: acao.estado,
+                                        motivo,
+                                      });
+                                    }}
+                                  >
+                                    <label>
+                                      Motivo administrativo
+                                      <input
+                                        value={motivo}
+                                        maxLength={80}
+                                        required
+                                        onChange={(e) =>
+                                          setMotivo(e.target.value)
+                                        }
+                                      />
+                                    </label>
+                                    <button>
+                                      Registrar{" "}
+                                      {acao.estado === "falta"
+                                        ? "falta"
+                                        : "cancelamento"}
+                                    </button>
+                                  </form>
+                                )}
+                                {r.futuro && (
+                                  <>
+                                    <button
+                                      onClick={() => selecionar(r, "uma")}
+                                    >
+                                      Remarcar uma data
+                                    </button>
+                                    <button
+                                      onClick={() => selecionar(r, "proximas")}
+                                    >
+                                      Remarcar esta e as próximas
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            )}
+                          {editar &&
+                            ["falta", "cancelada"].includes(r.estado) && (
+                              <button onClick={() => selecionar(r, "")}>
+                                Repor sessão
+                              </button>
+                            )}
+                        </article>
+                      ))}
+                      {editar && (
+                        <details key={id}>
+                          <summary>
+                            Espera · {turma.inicio.slice(11)} · {fila.length}{" "}
+                            pessoa(s)
+                          </summary>
+                          {fila.map((e) => (
+                            <div key={e.id}>
+                              {e.nome}
+                              <button
+                                onClick={() =>
+                                  salvar("espera", {
+                                    alvo: e.id,
+                                    paciente: e.paciente,
+                                    acao: "retirar",
+                                  })
+                                }
+                              >
+                                Retirar
+                              </button>
+                              <button
+                                disabled={
+                                  !turma.futuro ||
+                                  turma.ocupadas >= turma.capacidade
+                                }
+                                onClick={() =>
+                                  selecionar(turma, "", e.paciente)
+                                }
+                              >
+                                Oferecer vaga
+                              </button>
+                            </div>
+                          ))}
+                          {turma.futuro && turma.ativa && (
                             <form
                               onSubmit={(e) => {
                                 e.preventDefault();
@@ -541,18 +589,20 @@ export function Agenda({ busy, editar, fuso, enviar }: Props) {
                                 opcoes(
                                   dados.pacientes.filter(
                                     (p) =>
-                                      p.profissional === r.profissional &&
-                                      p.modalidade === r.modalidade,
+                                      p.profissional === turma.profissional &&
+                                      p.modalidade === turma.modalidade,
                                   ),
                                 ),
                               )}
                               <button>Entrar na espera</button>
                             </form>
                           )}
-                      </details>
-                    );
-                  },
-                )}
+                        </details>
+                      )}
+                    </section>
+                  );
+                },
+              )}
             </div>
           );
         })}

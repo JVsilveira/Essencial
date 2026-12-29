@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Layout, Panel } from "./components";
 import "./style.css";
+import { Prontuario } from "./Prontuario";
+import { Hoje } from "./Hoje";
 import { Agenda } from "./Agenda";
+import { Financeiro } from "./Financeiro";
 import { Crm } from "./Crm";
 
 type Conta = { id: string; login: string; ativa: boolean; funcoes: string[] };
@@ -46,7 +49,17 @@ function App() {
   const pendente = useRef(false);
   const timer = useRef<number>(undefined);
   const requisicao = useRef<AbortController>(undefined);
+  const atendimento = useRef<
+    ((paciente: string, reserva: string) => void) | null
+  >(null);
+  const retorno = useRef<((id: string) => void) | null>(null);
+  const vagas = useRef<
+    ((data: string, modalidade: string, profissional: string) => void) | null
+  >(null);
+  const [caixa, setCaixa] = useState(false);
   function limpar() {
+    setCaixa(false);
+    setMensagem("");
     requisicao.current?.abort();
     clearTimeout(timer.current);
     setPerfil(undefined);
@@ -90,11 +103,19 @@ function App() {
       }
       if (!res.ok) {
         setMensagem(
-          res.status === 429
-            ? "Limite atingido. Aguarde dez minutos."
-            : res.status === 403
-              ? "Acesso recusado. Confira os dados e as permissões. Se houve edição simultânea, reabra o cadastro."
-              : "Serviço indisponível. Tente novamente.",
+          res.status === 400
+            ? rota === "avaliacao/coleta"
+              ? "Confira o momento, a faixa, a precisão, as respostas obrigatórias e a data."
+              : "Confira a faixa, a precisão, as respostas obrigatórias e a data."
+            : res.status === 409
+              ? rota === "prontuario/sequencia"
+                ? "Já existe uma sequência com esse nome. Escolha outro."
+                : "Conflito de versão. Confira o histórico antes de tentar novamente."
+              : res.status === 429
+                ? "Limite atingido. Aguarde dez minutos."
+                : res.status === 403
+                  ? "Acesso recusado. Confira os dados e as permissões. Se houve edição simultânea, reabra o cadastro."
+                  : "Serviço indisponível. Tente novamente.",
         );
         return;
       }
@@ -121,6 +142,12 @@ function App() {
       }
       if (rota === "entrar" || rota === "ativar") {
         setPerfil(data);
+        setCaixa(
+          data.funcoes.includes("financeiro") &&
+            !data.funcoes.some((f: string) =>
+              ["gestao", "recepcao", "profissional"].includes(f),
+            ),
+        );
         setFuso(data.fuso);
         setConvite(undefined);
         setCodigo(data.recuperacao ?? "");
@@ -384,19 +411,61 @@ function App() {
               ))}
         </Panel>
       )}
-      {perfil?.funcoes.some((f) =>
-        ["recepcao", "profissional"].includes(f),
-      ) && (
-        <Agenda
-          enviar={enviar}
-          busy={busy}
+      {perfil && (
+        <Hoje
+          conta={perfil.id}
+          funcoes={perfil.funcoes}
           fuso={fuso!}
-          editar={perfil.funcoes.includes("recepcao")}
+          busy={busy}
+          enviar={enviar}
+          caixa={caixa}
+          alternar={() => setCaixa(!caixa)}
+          expirar={limpar}
+          atendimento={(p, r) => atendimento.current?.(p, r)}
+          retorno={(id) => retorno.current?.(id)}
+          vagas={(data, m, p) => {
+            vagas.current?.(data, m, p);
+            document
+              .querySelector<HTMLElement>('[aria-label="Agenda"]')
+              ?.scrollIntoView();
+          }}
         />
       )}
-      {perfil?.funcoes.includes("recepcao") && (
-        <Crm enviar={enviar} busy={busy} login={perfil.login} fuso={fuso!} />
-      )}
+      <div hidden={!caixa && perfil?.funcoes.includes("financeiro")}>
+        {perfil?.funcoes.some((f) =>
+          ["recepcao", "financeiro", "gestao"].includes(f),
+        ) && <Financeiro perfil={perfil} busy={busy} enviar={enviar} />}
+      </div>
+      <div hidden={caixa}>
+        {perfil?.funcoes.includes("profissional") && (
+          <Prontuario
+            atalho={atendimento}
+            busy={busy}
+            enviar={enviar}
+            fuso={fuso!}
+          />
+        )}
+        {perfil?.funcoes.some((f) =>
+          ["recepcao", "profissional"].includes(f),
+        ) && (
+          <Agenda
+            atalho={vagas}
+            enviar={enviar}
+            busy={busy}
+            fuso={fuso!}
+            editar={perfil.funcoes.includes("recepcao")}
+          />
+        )}
+        {perfil?.funcoes.includes("recepcao") && (
+          <Crm
+            atalho={retorno}
+            enviar={enviar}
+            busy={busy}
+            login={perfil.login}
+            fuso={fuso!}
+          />
+        )}
+      </div>
     </Layout>
   );
 }

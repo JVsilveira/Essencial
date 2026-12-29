@@ -1,4 +1,4 @@
-import { useState, useRef, type FormEvent } from "react";
+import { useImperativeHandle, useState, useRef, type FormEvent } from "react";
 import { Panel } from "./components";
 
 type Pessoa = {
@@ -50,6 +50,7 @@ type Detalhe = {
 };
 type Revisao = { duplicados: Pessoa[]; confirmacao: string };
 type Props = {
+  atalho?: React.Ref<(id: string) => void>;
   busy: boolean;
   login: string;
   fuso: string;
@@ -107,7 +108,7 @@ function escolha(
     </label>
   );
 }
-export function Crm({ busy, login, fuso, enviar }: Props) {
+export function Crm({ atalho, busy, login, fuso, enviar }: Props) {
   const [lista, setLista] = useState<Lista>();
   const [detalhe, setDetalhe] = useState<Detalhe>();
   const [modo, setModo] = useState("lista");
@@ -136,6 +137,7 @@ export function Crm({ busy, login, fuso, enviar }: Props) {
       mostrar("detalhe");
     });
   }
+  useImperativeHandle(atalho, () => abrir);
   function gravar(rota: string, body: object) {
     enviar("crm/" + rota, { alvo, ...body }, (dados) => {
       const resposta = dados as Revisao & { id: string };

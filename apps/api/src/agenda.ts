@@ -43,7 +43,7 @@ type Horario = {
   periodo: string;
   futuro: boolean;
 };
-const dia = (s: string) =>
+export const dia = (s: string) =>
   /^\d{4}-\d\d-\d\d$/.test(s) &&
   s >= "1900" &&
   new Date(s).toJSON()?.slice(0, 10) === s;
@@ -80,9 +80,9 @@ async function listar(db: PoolClient, b: Campos, restrito: string) {
   const intervalo =
     "tstzrange($2::date::timestamp AT TIME ZONE $1,($2::date+$3::int)::timestamp AT TIME ZONE $1)";
   const reservas = await db.query(
-    `SELECT r.id,r.paciente,d.nome,r.estado,r.motivo,r.serie,r.reposicao,r.anterior,o.id ocorrencia,o.sala,o.profissional,o.servico,s.modalidade,
+    `SELECT r.id,r.paciente,d.nome,CASE WHEN EXISTS(SELECT 1 FROM conclusoes WHERE reserva=r.id) THEN 'realizada' ELSE r.estado END estado,r.motivo,r.serie,r.reposicao,r.anterior,o.id ocorrencia,o.sala,o.profissional,o.servico,s.modalidade,
  ${local("lower(o.periodo)")} inicio,${local("upper(o.periodo)-s.preparo*interval '1 minute'")} fim,
- lower(o.periodo)>clock_timestamp() futuro,o.capacidade,(SELECT count(*)::int FROM reservas WHERE ocorrencia=o.id AND ${ativos}) ocupadas
+ lower(o.periodo)>clock_timestamp() futuro,o.ativa,o.capacidade,(SELECT count(*)::int FROM reservas WHERE ocorrencia=o.id AND ${ativos}) ocupadas
  FROM reservas r JOIN ocorrencias o ON o.id=r.ocorrencia JOIN servicos s ON s.id=o.servico JOIN cadastros d ON d.id=r.paciente
  WHERE o.periodo && ${intervalo} AND ($4='' OR o.profissional::text=$4) AND ($5='' OR o.sala::text=$5) AND ($6='' OR s.modalidade=$6)
  AND ($7='' OR EXISTS(SELECT 1 FROM vinculos WHERE paciente=r.paciente AND profissional=o.profissional AND modalidade=s.modalidade))
@@ -227,7 +227,7 @@ async function liberar(
     motivo || null,
   ]);
   await db.query(
-    `UPDATE ocorrencias o SET ativa=false WHERE id=(SELECT ocorrencia FROM reservas WHERE id=$1) AND NOT EXISTS(SELECT 1 FROM reservas WHERE ocorrencia=o.id AND ${ativos})`,
+    `UPDATE ocorrencias o SET ativa=false WHERE (lower(o.periodo)<=clock_timestamp() OR NOT EXISTS(SELECT 1 FROM espera WHERE ocorrencia=o.id AND estado='aguardando')) AND id=(SELECT ocorrencia FROM reservas WHERE id=$1) AND NOT EXISTS(SELECT 1 FROM reservas WHERE ocorrencia=o.id AND ${ativos})`,
     [id],
   );
 }
@@ -263,7 +263,15 @@ async function espera(db: PoolClient, b: Campos) {
       "UPDATE espera SET estado='retirada' WHERE id=$1 AND paciente=$2 AND estado='aguardando' RETURNING id",
       [b.alvo, b.paciente],
     );
-    if (r.rowCount) return { dados: r.rows[0] };
+    if (r.rowCount) {
+      await db.query(
+        `UPDATE ocorrencias o SET ativa=false WHERE id=(SELECT ocorrencia FROM espera WHERE id=$1)
+      AND NOT EXISTS(SELECT 1 FROM espera WHERE ocorrencia=o.id AND estado='aguardando')
+      AND NOT EXISTS(SELECT 1 FROM reservas WHERE ocorrencia=o.id AND ${ativos})`,
+        [b.alvo],
+      );
+      return { dados: r.rows[0] };
+    }
   }
   if (b.acao === "entrar") {
     const r = await db.query(

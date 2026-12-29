@@ -1,3 +1,4 @@
+import { avaliacao, rotasAvaliacao, RotaAvaliacao } from "./avaliacao";
 import {
   Controller,
   Post,
@@ -37,7 +38,15 @@ const options = {
 };
 import { crm, rotasCrm, RotaCrm } from "./crm";
 import { agenda, rotasAgenda, RotaAgenda } from "./agenda";
+import { prontuario, rotasProntuario, RotaProntuario } from "./prontuario";
+import { financeiro, rotasFinanceiro, RotaFinanceiro } from "./financeiro";
+import { fuso } from "./config";
+import { hoje, camposHoje } from "./hoje";
 const campos = {
+  hoje: camposHoje,
+  ...rotasFinanceiro,
+  ...rotasAvaliacao,
+  ...rotasProntuario,
   ...rotasAgenda,
   ...rotasCrm,
   ativar: ["login", "convite", "senha", "codigo"],
@@ -60,7 +69,16 @@ function endpoint(rota: Rota) {
       f,
       f === "funcoes"
         ? { type: "array", items: { type: "string", enum: funcoes } }
-        : { type: "string", ...(f === "senha" ? { format: "password" } : {}) },
+        : rota === "prontuario/fisioterapia" && f === "metas"
+          ? {
+              type: "string",
+              description:
+                "JSON com 1 a 12 objetivos. Cada item contém atividade, regiao, lado, unidade, inicial, meta, prazo (AAAA-MM-DD) e valor, todos em texto.",
+            }
+          : {
+              type: "string",
+              ...(f === "senha" ? { format: "password" } : {}),
+            },
     ]),
   );
   return (target: object, name: string, descriptor: PropertyDescriptor) => {
@@ -156,6 +174,7 @@ async function autenticar(
     token,
     dados: {
       login,
+      id: conta.id,
       funcoes: conta.funcoes,
       recuperacao: novo,
       fuso: process.env.CLINIC_TIMEZONE,
@@ -200,7 +219,8 @@ export function acesso(pool: Pool, key: Buffer) {
           !campos[rota].every((f) =>
             f === "funcoes"
               ? Array.isArray(body[f])
-              : typeof body[f] === "string" && body[f].length <= 256,
+              : typeof body[f] === "string" &&
+                body[f].length <= (rota in rotasProntuario ? 4000 : 256),
           )
         )
           return;
@@ -230,6 +250,78 @@ export function acesso(pool: Pool, key: Buffer) {
           status = 401;
           return;
         }
+        if (rota === "hoje") {
+          const resposta = await hoje(db, autor, body);
+          if (resposta) acao = "hoje/" + body.bloco;
+          return resposta;
+        }
+        if (rota in rotasFinanceiro) {
+          if (
+            rota === "financeiro/estornar" &&
+            body.senha &&
+            !(await limite(db, hash(autor.login), 5))
+          ) {
+            status = 429;
+            return;
+          }
+          const resposta = await financeiro(
+            db,
+            autor,
+            rota as RotaFinanceiro,
+            body,
+          );
+          alvo =
+            resposta && "id" in resposta.dados
+              ? resposta.dados.id
+              : uuid.test(body.alvo)
+                ? body.alvo
+                : null;
+          if (resposta && "erro" in resposta.dados)
+            detalhe = "Operação recusada";
+          return resposta;
+        }
+        if (rota === "prontuario/concluir" || rota === "agenda/estado")
+          await db.query("SELECT set_config('essencial.fuso',$1,true)", [
+            fuso(),
+          ]);
+        if (rota in rotasAvaliacao) {
+          alvo = uuid.test(body.reserva)
+            ? body.reserva
+            : uuid.test(body.paciente)
+              ? body.paciente
+              : null;
+          const resposta = await avaliacao(
+            db,
+            autor,
+            rota as RotaAvaliacao,
+            body,
+          );
+          if (resposta && "erro" in resposta.dados)
+            detalhe =
+              resposta.dados.erro === "Conflito de versão"
+                ? resposta.dados.erro
+                : "Dados inválidos";
+          return resposta;
+        }
+        if (rota in rotasProntuario) {
+          alvo = uuid.test(body.reserva)
+            ? body.reserva
+            : uuid.test(body.paciente)
+              ? body.paciente
+              : null;
+          const resposta = await prontuario(
+            db,
+            autor,
+            rota as RotaProntuario,
+            body,
+          );
+          if (resposta && "erro" in resposta.dados)
+            detalhe =
+              rota === "prontuario/sequencia"
+                ? "Sequência duplicada"
+                : "Conflito de versão";
+          return resposta;
+        }
         if (rota in rotasAgenda) {
           alvo = uuid.test(body.alvo) ? body.alvo : null;
           const resposta = await agenda(db, autor, rota as RotaAgenda, body);
@@ -251,6 +343,7 @@ export function acesso(pool: Pool, key: Buffer) {
         if (rota === "perfil")
           return {
             dados: {
+              id: autor.id,
               login: autor.login,
               funcoes: autor.funcoes,
               fuso: process.env.CLINIC_TIMEZONE,
@@ -362,6 +455,14 @@ export function acesso(pool: Pool, key: Buffer) {
         );
         await db.query("COMMIT");
 
+        if (detalhe === "Dados inválidos")
+          throw new HttpException("Dados inválidos", 400);
+        if (
+          result &&
+          (detalhe === "Conflito de versão" ||
+            detalhe === "Sequência duplicada")
+        )
+          throw new HttpException("Conflito", 409);
         if (!result) {
           if (status === 401) res.clearCookie(cookie, options);
           throw new HttpException("Acesso recusado", status);
@@ -377,6 +478,168 @@ export function acesso(pool: Pool, key: Buffer) {
       } finally {
         db.release();
       }
+    }
+    @endpoint("hoje") painel(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("hoje", req, res);
+    }
+    @endpoint("avaliacao/historico") avaliacaohistorico(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("avaliacao/historico", req, res);
+    }
+    @endpoint("avaliacao/coleta") avaliacaocoleta(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("avaliacao/coleta", req, res);
+    }
+    @endpoint("avaliacao/registrar") avaliacaoregistrar(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("avaliacao/registrar", req, res);
+    }
+    @endpoint("avaliacao/adendo") avaliacaoadendo(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("avaliacao/adendo", req, res);
+    }
+    @endpoint("financeiro/sessoes") financeirosessoes(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/sessoes", req, res);
+    }
+    @endpoint("financeiro/listar") financeirolistar(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/listar", req, res);
+    }
+    @endpoint("financeiro/caixa") financeirocaixa(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/caixa", req, res);
+    }
+    @endpoint("financeiro/contrato") financeirocontrato(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/contrato", req, res);
+    }
+    @endpoint("financeiro/despesa") financeirodespesa(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/despesa", req, res);
+    }
+    @endpoint("financeiro/baixa") financeirobaixa(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/baixa", req, res);
+    }
+    @endpoint("financeiro/conferir") financeiroconferir(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/conferir", req, res);
+    }
+    @endpoint("financeiro/pedir") financeiropedir(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/pedir", req, res);
+    }
+    @endpoint("financeiro/estornar") financeiroestornar(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/estornar", req, res);
+    }
+    @endpoint("financeiro/revisar") financeirorevisar(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/revisar", req, res);
+    }
+    @endpoint("financeiro/resolver") financeiroresolver(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("financeiro/resolver", req, res);
+    }
+    @endpoint("prontuario/sequencia") prontuariosequencia(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/sequencia", req, res);
+    }
+    @endpoint("prontuario/fisioterapia") prontuariofisioterapia(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/fisioterapia", req, res);
+    }
+    @endpoint("prontuario/acupuntura") prontuarioacupuntura(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/acupuntura", req, res);
+    }
+    @endpoint("prontuario/pilates") prontuariopilates(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/pilates", req, res);
+    }
+    @endpoint("prontuario/pacientes") prontuariopacientes(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/pacientes", req, res);
+    }
+    @endpoint("prontuario/historico") prontuariohistorico(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/historico", req, res);
+    }
+    @endpoint("prontuario/copia") prontuariocopia(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/copia", req, res);
+    }
+    @endpoint("prontuario/rascunho") prontuariorascunho(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/rascunho", req, res);
+    }
+    @endpoint("prontuario/revisar") prontuariorevisar(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/revisar", req, res);
+    }
+    @endpoint("prontuario/concluir") prontuarioconcluir(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/concluir", req, res);
+    }
+    @endpoint("prontuario/adendo") prontuarioadendo(
+      @Req() req: Request,
+      @Res({ passthrough: true }) res: Response,
+    ) {
+      return this.executar("prontuario/adendo", req, res);
     }
     @endpoint("agenda/listar") agendalistar(
       @Req() req: Request,

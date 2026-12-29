@@ -133,3 +133,61 @@ h3 {margin:16px 0 4px}
 .agenda small {display:block;color:var(--suave);margin-top:10px}
 .agenda h3:focus,.agenda [tabindex]:focus {outline:2px solid var(--petroleo);outline-offset:4px}
 @media(max-width:520px){section{padding:16px}}
+.prontuario article {border-top:1px solid #b6cbc2;margin-top:18px;overflow-wrap:anywhere}
+.prontuario p {white-space:pre-wrap}
+.prontuario textarea {display:block;width:100%;min-height:6rem;padding:10px;resize:vertical;font:inherit;color:inherit;border:1px solid #7e9c90;border-radius:10px}
+.prontuario textarea:focus-visible {outline:3px solid var(--petroleo)}
+.avaliacoes {min-width:0;overflow-wrap:anywhere}
+.avaliacoes label {display:block;margin-block:12px}
+.avaliacoes summary {cursor:pointer;padding:10px 0}
+.avaliacoes .rolagem {overflow:auto}
+.avaliacoes table {width:100%;border-collapse:collapse;text-align:left}
+.avaliacoes th,.avaliacoes td {border-bottom:1px solid #b6cbc2;padding:8px;white-space:nowrap}
+.grafico {display:flex;gap:10px;overflow:auto;padding:12px 0}
+.grafico>div {height:150px;min-width:42px;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}
+.grafico .barra {background:var(--petroleo);max-height:105px;flex-shrink:0}
+
+.agenda .turma {margin:16px 0;padding:12px;border:1px solid #b6cbc2;border-radius:12px;overflow-wrap:anywhere}
+.agenda .turma h4 {margin:0 0 8px}
+.prontuario select,.prontuario input {max-width:100%;min-width:0}
+.objetivo-fisio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  border: 1px solid #b6cbc2;
+  border-radius: 12px;
+  padding: 12px;
+}
+.objetivo-fisio legend {font-weight: 600; padding-inline: 6px}
+.financeiro {overflow-wrap:anywhere;min-width:0}
+.financeiro article,.financeiro details {padding:12px 0;border-bottom:1px solid #d7e4dc}
+.financeiro summary {cursor:pointer;font-weight:600}
+.financeiro fieldset,.financeiro input,.financeiro select {min-width:0;max-width:100%}
+.financeiro fieldset label {display:block;padding:5px}
+.financeiro form {grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:end}
+.financeiro form button,.financeiro fieldset,.financeiro form p {grid-column:1/-1}
+.financeiro summary:focus-visible {outline:2px solid var(--petroleo);outline-offset:4px}
+
+main:has(.hoje) {max-width: 960px}
+.hoje form, .hoje .indicadores, .hoje dl {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
+ gap:14px;
+ align-items:end;
+}
+.hoje form h3 {font-size:inherit;margin:0}
+.hoje form button {grid-column:1/-1;margin:0}
+.hoje input,.hoje select {min-width:0;max-width:100%}
+.hoje nav {margin-top:12px}
+.hoje nav [aria-pressed=true] {background:var(--petroleo);color:white}
+.hoje .indicadores {align-items:stretch;margin-top:20px}
+.hoje .indicadores .blocoHoje {padding:16px;border-top:3px solid #629083;background:#f3f7f4}
+.hoje .indicadores h3 {margin:0;font-size:17px}
+.hoje .indicadores strong,.hoje dd {font-size:22px;color:var(--petroleo);font-weight:600}
+.hoje small {color:var(--suave)}
+.hoje dl {grid-template-columns:1fr auto}
+.hoje dd {margin:0;text-align:right}
+.hoje article {border-left:4px solid #7ea995}
+.hoje article button {margin-left:10px}
+.hoje [tabindex="-1"]:focus, .prontuario article:focus {outline:3px solid #b55a15;outline-offset:3px}
+@media(max-width:520px){.hoje dl{grid-template-columns:1fr}.hoje dd{text-align:left}}
